@@ -83,7 +83,7 @@ summary{cursor:pointer;color:var(--ink);font-weight:600}
 </div>
 <details open>
   <summary>How to play</summary>
-  <p><b>Two players:</b> when you see a trio, press your <b>Trio!</b> button (keyboard: <b>A</b> for the left player, <b>L</b> for the right), then pick the 3 cards within 8 seconds. A correct trio is <b>+1 point</b>. A wrong one, or running out of time, is <b>−1 point</b> (never below 0). Most points when the cards run out wins.</p>
+  <p><b>Two players:</b> when you see a trio, press your <b>Trio!</b> button (keyboard: <b>A</b> for the left player, <b>L</b> for the right), then pick the 3 cards within 8 seconds. A correct trio is <b>+1 point</b>. A wrong one, or running out of time, ends your turn with no point. Most points when the cards run out wins.</p>
   <p>Pick 3 cards. Check each feature on its own: <b>number, shape, color, fill</b>. Each one must be <b>all the same</b> or <b>all different</b> across your 3 cards. If two match and one differs, it is not a trio.</p>
   <p>Easy mode uses only solid cards, so there are 3 features to check. In solo play, using a hint means that game does not count for best time.</p>
 </details>
@@ -207,7 +207,7 @@ function pick(c){
       const two=v.find((x,k)=>v.indexOf(x)!==k), one=v.find(x=>x!==two);
       return `${l}: two are ${NAMES[i][two]}, one is ${NAMES[i][one]}`;
     }).filter(Boolean);
-    const lost=S.turn===null?'':penalty();
+    const lost=S.turn===null?'':missTurn();
     say('Not a trio. '+why.join('; ')+'.'+lost,'bad');
     busy=true;
     pending=setTimeout(()=>{busy=false;sel=[];render()},900);
@@ -223,18 +223,17 @@ function celebrate(cards,text){
   pending=setTimeout(()=>{$('show').hidden=true;busy=false},3000);
 }
 function endTurn(){clearInterval(turnTimer);S.turn=null}
-function penalty(){
-  const i=S.turn, had=S.pts[i];
-  S.pts[i]=Math.max(0,had-1);
+function missTurn(){
+  const name=P.names[S.turn];
   endTurn();
-  return ` ${P.names[i]} ${had?'loses 1 point':'stays at 0'}.`;
+  return ` No point for ${name}.`;
 }
 function runTurn(){
   clearInterval(turnTimer);
   turnTimer=setInterval(()=>{
     if(document.hidden)return;
     if(--S.count>0)return render();
-    sel=[];say('Time is up.'+penalty(),'bad');render();
+    sel=[];say('Time is up.'+missTurn(),'bad');render();
   },1000);
 }
 function buzz(i){

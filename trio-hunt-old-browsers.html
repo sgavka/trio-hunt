@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trio Hunt</title>
+<meta name="claude:search" content="Trio Hunt is a card game for two players on one screen, or one player alone, where you find three cards whose shape, color, fill and number are each all the same or all different. It has a full 81-card deck, an easier 27-card deck, a button for each player to claim a trio, points per player and games won, plus solo hints, a timer and best times. It is a pattern-matching game in the style of Set.">
+<style>
+:root{--bg:#eef0f6;--ink:#1c2033;--muted:#5d6379;--card:#fff;--line:#cfd3e0;--accent:#3847c9;--c0:#d6336c;--c1:#0b7a75;--c2:#4c3fb5;--good:#1f8a4c;--bad:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;background:#eef0f6;color:#1c2033;font:16px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px 12px 32px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+h1{margin:0;font-size:1.7rem;letter-spacing:-.02em}
+.stats{display:flex;gap:14px;color:#5d6379;font-variant-numeric:tabular-nums}
+.stats b{color:#1c2033}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button.ctl{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid #cfd3e0;background:transparent;color:#1c2033;cursor:pointer}
+button.ctl[aria-pressed=true]{background:#3847c9;border-color:#3847c9;color:#eef0f6}
+#msg{min-height:3em;margin:0 0 8px;font-weight:600}
+#msg.good{color:#1f8a4c}#msg.bad{color:#c0392b}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media (min-width:600px){#board{grid-template-columns:repeat(4,1fr);gap:12px}}
+.card{aspect-ratio:3/2;background:#fff;border:3px solid transparent;border-radius:12px;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4%;box-shadow:0 1px 3px #0003}
+.card svg{width:28%;height:auto}
+.card[aria-pressed=true]{border-color:#3847c9;box-shadow:0 0 0 3px #3847c9;transform:translateY(-2px)}
+.card.hint{outline:4px dashed #e8930c;outline-offset:2px}
+button:focus-visible{outline:3px solid #3847c9;outline-offset:3px}
+details{margin-top:20px;color:#5d6379}
+summary{cursor:pointer;color:#1c2033;font-weight:600}
+#found{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.trio{display:flex;gap:3px;background:#fff;border-radius:8px;padding:5px}
+.mini{width:44px;height:30px;display:flex;justify-content:center;align-items:center;gap:1px}
+.mini svg{width:13px;height:13px}
+#done{margin:12px 0;padding:16px;border:2px solid #1f8a4c;border-radius:12px}
+[hidden]{display:none!important}
+#players{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:sticky;bottom:0;background:#eef0f6;padding:10px 0 calc(8px + env(safe-area-inset-bottom));margin-top:8px}
+.player{border:2px solid #cfd3e0;border-radius:12px;padding:8px;text-align:center}
+.player.active{border-color:#3847c9;box-shadow:0 0 0 2px #3847c9}
+.player input{width:100%;font:600 1rem system-ui,sans-serif;text-align:center;background:transparent;color:#1c2033;border:0;border-bottom:1px dashed #cfd3e0}
+.pts{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.wins{color:#5d6379;font-size:.85rem}
+.buzz{width:100%;min-height:52px;font:700 1.1rem system-ui,sans-serif;border:0;border-radius:8px;background:#3847c9;color:#eef0f6;cursor:pointer;touch-action:manipulation}
+.buzz:disabled{opacity:.4;cursor:default}
+.bar,.stats,header,#found{display:flex;flex-wrap:wrap}
+.bar .ctl{margin:0 6px 6px 0}.stats span{margin-right:12px}.trio{margin:0 8px 8px 0}
+#board{display:flex;flex-wrap:wrap}
+.card{width:31.3%;height:76px;margin:1%;aspect-ratio:auto}.card svg{width:28px;height:28px;margin:0 2px}
+@media (min-width:600px){.card{width:23%}}
+#players{display:flex;position:static}.player{width:49%;margin:0 .5%}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Trio Hunt</h1>
+  <div class="stats"><span>Found <b id="score">0</b></span><span>Deck <b id="left">0</b></span><span class="solo">Time <b id="time">0:00</b></span><span class="solo">Best <b id="best">–</b></span></div>
+</header>
+<div class="bar">
+  <button class="ctl" id="two">2 players</button>
+  <button class="ctl" id="one">1 player</button>
+  <button class="ctl" id="easy">Easy (27 cards)</button>
+  <button class="ctl" id="full">Full (81 cards)</button>
+  <button class="ctl" id="hint" hidden>Hint</button>
+  <button class="ctl" id="new">New game</button>
+</div>
+<p id="msg" role="status" aria-live="polite"></p>
+<div id="done" hidden></div>
+<div id="board"></div>
+<div id="players">
+  <div class="player">
+    <input id="name0" aria-label="Player 1 name" maxlength="14" autocomplete="off">
+    <div class="pts" id="pts0">0</div>
+    <div class="wins">Games won: <span id="wins0">0</span></div>
+    <button class="buzz" id="buzz0"></button>
+  </div>
+  <div class="player">
+    <input id="name1" aria-label="Player 2 name" maxlength="14" autocomplete="off">
+    <div class="pts" id="pts1">0</div>
+    <div class="wins">Games won: <span id="wins1">0</span></div>
+    <button class="buzz" id="buzz1"></button>
+  </div>
+</div>
+<details open>
+  <summary>How to play</summary>
+  <p><b>Two players:</b> when you see a trio, press your <b>Trio!</b> button (keyboard: <b>A</b> for the left player, <b>L</b> for the right), then pick the 3 cards within 8 seconds. A correct trio is <b>+1 point</b>. A wrong one, or running out of time, is <b>−1 point</b> (never below 0). Most points when the cards run out wins.</p>
+  <p>Pick 3 cards. Check each feature on its own: <b>number, shape, color, fill</b>. Each one must be <b>all the same</b> or <b>all different</b> across your 3 cards. If two match and one differs, it is not a trio.</p>
+  <p>Easy mode uses only solid cards, so there are 3 features to check. In solo play, using a hint means that game does not count for best time.</p>
+</details>
+<details>
+  <summary>Trios you found</summary>
+  <div id="found"></div>
+</details>
+</main>
+<script>
+if(!String.prototype.padStart)String.prototype.padStart=function(n,c){var s=String(this);while(s.length<n)s=c+s;return s};
+if(!Element.prototype.append)Element.prototype.append=function(x){this.appendChild(x)};
+if(window.NodeList&&!NodeList.prototype.forEach)NodeList.prototype.forEach=Array.prototype.forEach;
+if(!Array.prototype.includes)Array.prototype.includes=function(x){return this.indexOf(x)>=0};
+var COLORS=['#d6336c','#0b7a75','#4c3fb5'];
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+var _window$claude, _window$claude2, _window$claude$hot$da, _window$claude3;
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function _objectSpread(r) { for (var t = 1; t < arguments.length; t++) { var o = null != arguments[t] ? arguments[t] : {}; t % 2 ? ownKeys(Object(o), !0).forEach(function (t) { _defineProperty(r, t, o[t]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(r, Object.getOwnPropertyDescriptors(o)) : ownKeys(Object(o)).forEach(function (e) { Object.defineProperty(r, e, Object.getOwnPropertyDescriptor(o, e)); }); } return r; }
+function _defineProperty(r, t, o) { return (t = _toPropertyKey(t)) in r ? Object.defineProperty(r, t, { value: o, enumerable: !0, configurable: !0, writable: !0 }) : r[t] = o, r; }
+function _toPropertyKey(r) { var o = _toPrimitive(r, "string"); return "symbol" == _typeof(o) ? o : o + ""; }
+function _toPrimitive(t, e) { if ("object" != _typeof(t) && "function" != typeof t || !t) return t; for (var i, o, r = _toPrimitive.call, n = "undefined" != typeof Symbol && null != (i = t[Symbol.toPrimitive]), f = n ? 1 : 2; f--;) if ((n || "function" == typeof (i = "string" === e == !f ? t.valueOf : t.toString)) && ("object" != _typeof(o = n ? r.call(i, t, e || "default") : r.call(i, t)) && "function" != typeof o || !o)) return o; throw new TypeError(n ? "@@toPrimitive must return a primitive value." : "Cannot convert object to primitive value"); }
+function _callSpread(a, e, l) { return a.apply(e, l); }
+function _toConsumableArray(t) { var m = _iterableToArray(t); return m === t ? _arrayLikeToArray(t) : m || _unsupportedIterableToArray(t) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { var e = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r; if (null != e) { for (var t, o = [], a = e.call(r); !(t = a.next()).done;) o.push(t.value); return o; } }
+function _slicedToArray(e, i) { return _iterableToArrayLimit(e, i) || _unsupportedIterableToArray(e, i) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(t, e) { if (t) { if ("string" == typeof t) return _arrayLikeToArray(t, e); var o = {}.toString.call(t).slice(8, -1); return "Object" === o && t.constructor && (o = t.constructor.name), "Map" === o || "Set" === o ? Array.from(t) : "Arguments" === o || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(o) ? _arrayLikeToArray(t, e) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == t || t === ("undefined" != typeof Symbol && [][Symbol.iterator]) || t === []["@@iterator"])) return r; if (null != t) { var e, n, i, a, o = [], u = !0, f = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; u = !1; } else for (; !(u = (e = i.call(t)).done) && (o.push(e.value), o.length !== l); u = !0); } catch (r) { f = !0, n = r; } finally { try { if (!u && null != (a = t.return) && (a = a.call(t), Object(a) !== a)) return; } finally { if (f) throw n; } } return o; } }
+var NAMES = [['one', 'two', 'three'], ['star', 'hexagon', 'drop'], ['pink', 'teal', 'violet'], ['solid', 'striped', 'outline']];
+var LABEL = ['number', 'shape', 'color', 'fill'];
+var PATHS = ['M20 3l5 11.500 12.500 1.300-9.300 8.400 2.600 12.300L20 30.200 9.200 36.500l2.600-12.300L2.500 15.800 15 14.500z', 'M20 3l15 8.500v17L20 37 5 28.500v-17z', 'M20 3C26 13 33 18 33 25a13 12.500 0 0 1-26 0C7 18 14 13 20 3z'];
+var $ = function $(id) {
+  return document.getElementById(id);
+};
+var S,
+  sel = [],
+  hinted = [],
+  busy = false,
+  turnTimer,
+  pending;
+var TURN = 8,
+  KEYS = ['A', 'L'];
+var P = {
+  names: ['Player 1', 'Player 2'],
+  wins: [0, 0]
+};
+try {
+  P = JSON.parse(localStorage.getItem('trio-players')) || P;
+} catch (_unused) {}
+var savePlayers = function savePlayers() {
+  try {
+    localStorage.setItem('trio-players', JSON.stringify(P));
+  } catch (_unused2) {}
+};
+var feat = function feat(c) {
+  return [c % 3, (c / 3 | 0) % 3, (c / 9 | 0) % 3, (c / 27 | 0) % 3];
+};
+var isTrio = function isTrio(a, b, c) {
+  var x = feat(a),
+    y = feat(b),
+    z = feat(c);
+  return x.every(function (v, i) {
+    return (v + y[i] + z[i]) % 3 === 0;
+  });
+};
+function findTrio(t) {
+  for (var i = 0; i < t.length; i++) for (var j = i + 1; j < t.length; j++) for (var k = j + 1; k < t.length; k++) if (isTrio(t[i], t[j], t[k])) return [t[i], t[j], t[k]];
+  return null;
+}
+function shape(c) {
+  var _feat = feat(c),
+    _feat2 = _slicedToArray(_feat, 4),
+    s = _feat2[1],
+    col = _feat2[2],
+    fill = _feat2[3],
+    color = "".concat(COLORS[col]),
+    id = "p".concat(col);
+  var paint = fill === 0 ? color : fill === 1 ? "url(#".concat(id, ")") : 'none';
+  return "<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"".concat(PATHS[s], "\" fill=\"").concat(paint, "\" stroke=\"").concat(color, "\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></svg>");
+}
+var art = function art(c) {
+  return shape(c).repeat(feat(c)[0] + 1);
+};
+var describe = function describe(c) {
+  var f = feat(c);
+  return "".concat(NAMES[0][f[0]], " ").concat(NAMES[3][f[3]], " ").concat(NAMES[2][f[2]], " ").concat(NAMES[1][f[1]]).concat(f[0] ? 's' : '');
+};
+document.body.insertAdjacentHTML('afterbegin', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + [0, 1, 2].map(function (i) {
+  return "<pattern id=\"p".concat(i, "\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"4\" height=\"1.6\" fill=\"").concat(COLORS[i], "\"/></pattern>");
+}).join('') + '</defs></svg>');
+function newGame(mode) {
+  var _S$players;
+  var players = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : (_S$players = S === null || S === void 0 ? void 0 : S.players) !== null && _S$players !== void 0 ? _S$players : 2;
+  clearInterval(turnTimer);
+  clearTimeout(pending);
+  busy = false;
+  var deck = _toConsumableArray(Array(mode === 'easy' ? 27 : 81).keys());
+  for (var i = deck.length - 1; i > 0; i--) {
+    var j = Math.random() * (i + 1) | 0;
+    var _ref = [deck[j], deck[i]];
+    deck[i] = _ref[0];
+    deck[j] = _ref[1];
+  }
+  S = {
+    mode: mode,
+    deck: deck,
+    table: deck.splice(0, 12),
+    found: [],
+    secs: 0,
+    hints: false,
+    over: false,
+    players: players,
+    pts: [0, 0],
+    turn: null,
+    count: 0
+  };
+  sel = [];
+  hinted = [];
+  say(players === 2 ? 'See a trio? Press your Trio! button.' : 'Find three cards that make a trio.');
+  settle();
+  render();
+}
+// Keep at least one trio on the table while cards remain.
+function settle() {
+  while (!findTrio(S.table) && S.deck.length) {
+    var _S$table;
+    _callSpread((_S$table = S.table).push, _S$table, _toConsumableArray(S.deck.splice(0, 3)));
+  }
+  if (!findTrio(S.table) && !S.over) {
+    S.over = true;
+    if (S.players === 2) {
+      var _S$pts = _slicedToArray(S.pts, 2),
+        a = _S$pts[0],
+        b = _S$pts[1];
+      if (a !== b) {
+        P.wins[a > b ? 0 : 1]++;
+        savePlayers();
+      }
+    } else if (!S.hints) {
+      var _b = getBest();
+      if (_b === null || S.secs < _b) setBest(S.secs);
+    }
+  }
+}
+var getBest = function getBest() {
+  try {
+    var v = localStorage.getItem('trio-best-' + S.mode);
+    return v === null ? null : +v;
+  } catch (_unused3) {
+    return null;
+  }
+};
+var setBest = function setBest(v) {
+  try {
+    localStorage.setItem('trio-best-' + S.mode, v);
+  } catch (_unused4) {}
+};
+var clock = function clock(s) {
+  return "".concat(s / 60 | 0, ":").concat(String(s % 60).padStart(2, '0'));
+};
+function say(text) {
+  var kind = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : '';
+  $('msg').textContent = text;
+  $('msg').className = kind;
+}
+function render() {
+  var board = $('board');
+  board.textContent = '';
+  S.table.forEach(function (c) {
+    var b = document.createElement('button');
+    b.className = 'card' + (hinted.includes(c) ? ' hint' : '');
+    b.innerHTML = art(c);
+    b.dataset.card = c;
+    b.setAttribute('aria-label', describe(c));
+    b.setAttribute('aria-pressed', sel.includes(c));
+    b.onclick = function () {
+      return pick(c);
+    };
+    board.append(b);
+  });
+  $('score').textContent = S.found.length;
+  $('left').textContent = S.deck.length;
+  $('easy').setAttribute('aria-pressed', S.mode === 'easy');
+  $('full').setAttribute('aria-pressed', S.mode === 'full');
+  var best = getBest();
+  $('best').textContent = best === null ? '–' : clock(best);
+  $('time').textContent = clock(S.secs);
+  $('found').innerHTML = S.found.map(function (t) {
+    return '<div class="trio">' + t.map(function (c) {
+      return "<div class=\"mini\" title=\"".concat(describe(c), "\">").concat(art(c), "</div>");
+    }).join('') + '</div>';
+  }).join('');
+  var duo = S.players === 2;
+  $('two').setAttribute('aria-pressed', duo);
+  $('one').setAttribute('aria-pressed', !duo);
+  $('hint').hidden = duo;
+  $('players').hidden = !duo;
+  document.querySelectorAll('.solo').forEach(function (e) {
+    return e.hidden = duo;
+  });
+  [0, 1].forEach(function (i) {
+    if (document.activeElement !== $('name' + i)) $('name' + i).value = P.names[i];
+    $('pts' + i).textContent = S.pts[i];
+    $('wins' + i).textContent = P.wins[i];
+    var btn = $('buzz' + i);
+    btn.textContent = S.turn === i ? "Pick 3 \u2014 ".concat(S.count, "s") : "Trio! (".concat(KEYS[i], ")");
+    btn.disabled = S.over || S.turn !== null && S.turn !== i;
+    btn.parentElement.classList.toggle('active', S.turn === i);
+  });
+  $('done').hidden = !S.over;
+  if (S.over) {
+    var _S$pts2 = _slicedToArray(S.pts, 2),
+      a = _S$pts2[0],
+      b = _S$pts2[1];
+    $('done').textContent = (duo ? a === b ? "It is a tie, ".concat(a, " to ").concat(b, ".") : "".concat(P.names[a > b ? 0 : 1], " wins, ").concat(Math.max(a, b), " to ").concat(Math.min(a, b), "!") : "Finished! ".concat(S.found.length, " trios in ").concat(clock(S.secs), ".")) + ' Press New game to play again.';
+  }
+}
+function pick(c) {
+  if (busy || S.over) return;
+  if (S.players === 2 && S.turn === null) {
+    say('Press your Trio! button first.');
+    return;
+  }
+  sel = sel.includes(c) ? sel.filter(function (x) {
+    return x !== c;
+  }) : [].concat(_toConsumableArray(sel), [c]);
+  render();
+  document.querySelector("[data-card=\"".concat(c, "\"]")).focus({
+    preventScroll: true
+  });
+  if (sel.length < 3) return;
+  if (isTrio.apply(void 0, _toConsumableArray(sel))) {
+    var got = _toConsumableArray(sel);
+    S.found.push(got);
+    var keep = S.table.length <= 12 && S.deck.length;
+    if (keep) got.forEach(function (g) {
+      return S.table[S.table.indexOf(g)] = S.deck.shift();
+    });else S.table = S.table.filter(function (x) {
+      return !got.includes(x);
+    });
+    sel = [];
+    hinted = [];
+    if (S.turn === null) say('Trio! Nice find.', 'good');else {
+      S.pts[S.turn]++;
+      say("Trio! ".concat(P.names[S.turn], " gets 1 point."), 'good');
+      endTurn();
+    }
+    settle();
+    render();
+  } else {
+    var f = sel.map(feat);
+    var why = LABEL.map(function (l, i) {
+      var v = f.map(function (x) {
+        return x[i];
+      });
+      if (new Set(v).size !== 2) return null;
+      var two = v.find(function (x, k) {
+          return v.indexOf(x) !== k;
+        }),
+        one = v.find(function (x) {
+          return x !== two;
+        });
+      return "".concat(l, ": two are ").concat(NAMES[i][two], ", one is ").concat(NAMES[i][one]);
+    }).filter(Boolean);
+    var lost = S.turn === null ? '' : penalty();
+    say('Not a trio. ' + why.join('; ') + '.' + lost, 'bad');
+    busy = true;
+    pending = setTimeout(function () {
+      busy = false;
+      sel = [];
+      render();
+    }, 900);
+  }
+}
+function endTurn() {
+  clearInterval(turnTimer);
+  S.turn = null;
+}
+function penalty() {
+  var i = S.turn,
+    had = S.pts[i];
+  S.pts[i] = Math.max(0, had - 1);
+  endTurn();
+  return " ".concat(P.names[i], " ").concat(had ? 'loses 1 point' : 'stays at 0', ".");
+}
+function runTurn() {
+  clearInterval(turnTimer);
+  turnTimer = setInterval(function () {
+    if (document.hidden) return;
+    if (--S.count > 0) return render();
+    sel = [];
+    say('Time is up.' + penalty(), 'bad');
+    render();
+  }, 1000);
+}
+function buzz(i) {
+  if (S.players !== 2 || S.over || busy || S.turn !== null) return;
+  S.turn = i;
+  S.count = TURN;
+  sel = [];
+  say("".concat(P.names[i], ", pick your 3 cards."));
+  render();
+  runTurn();
+}
+[0, 1].forEach(function (i) {
+  $('buzz' + i).onclick = function () {
+    return buzz(i);
+  };
+  $('name' + i).oninput = function (e) {
+    P.names[i] = e.target.value.trim() || "Player ".concat(i + 1);
+    savePlayers();
+  };
+});
+addEventListener('keydown', function (e) {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+  var i = KEYS.indexOf(e.key.toUpperCase());
+  if (i >= 0) buzz(i);
+});
+$('two').onclick = function () {
+  if (S.players !== 2) newGame(S.mode, 2);
+};
+$('one').onclick = function () {
+  if (S.players !== 1) newGame(S.mode, 1);
+};
+$('hint').onclick = function () {
+  if (S.over) return;
+  var t = findTrio(S.table);
+  S.hints = true;
+  hinted = t.slice(0, hinted.length >= 1 ? 2 : 1);
+  sel = [];
+  say(hinted.length === 1 ? 'This card is part of a trio. Press Hint again for a second one.' : 'These two belong together. Find the third.');
+  render();
+};
+$('new').onclick = function () {
+  return newGame(S.mode);
+};
+$('easy').onclick = function () {
+  return newGame('easy');
+};
+$('full').onclick = function () {
+  return newGame('full');
+};
+setInterval(function () {
+  if (S && !S.over && !document.hidden) {
+    S.secs++;
+    $('time').textContent = clock(S.secs);
+  }
+}, 1000);
+function start(data) {
+  if (data && data.S) {
+    S = _objectSpread({
+      players: 1,
+      pts: [0, 0],
+      turn: null,
+      count: 0
+    }, data.S);
+    P = data.P || P;
+    say('Welcome back. Keep hunting.');
+    render();
+    if (S.turn !== null) runTurn();
+  } else newGame('easy');
+}
+(_window$claude = window.claude) === null || _window$claude === void 0 || (_window$claude = _window$claude.hot) === null || _window$claude === void 0 || _window$claude.snapshot(function () {
+  return {
+    S: S,
+    P: P
+  };
+});
+(_window$claude2 = window.claude) !== null && _window$claude2 !== void 0 && (_window$claude2 = _window$claude2.hot) !== null && _window$claude2 !== void 0 && _window$claude2.ready ? window.claude.hot.ready(start) : start((_window$claude$hot$da = (_window$claude3 = window.claude) === null || _window$claude3 === void 0 || (_window$claude3 = _window$claude3.hot) === null || _window$claude3 === void 0 ? void 0 : _window$claude3.data) !== null && _window$claude$hot$da !== void 0 ? _window$claude$hot$da : {});
+</script>
+</body>
+</html>

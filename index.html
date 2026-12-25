@@ -43,9 +43,14 @@ summary{cursor:pointer;color:var(--ink);font-weight:600}
 .wins{color:var(--muted);font-size:.85rem}
 .buzz{width:100%;min-height:52px;font:700 1.1rem system-ui,sans-serif;border:0;border-radius:8px;background:var(--accent);color:var(--bg);cursor:pointer;touch-action:manipulation}
 .buzz:disabled{opacity:.4;cursor:default}
+#show{position:fixed;top:0;left:0;right:0;bottom:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}
+#showtext{font-size:1.5rem;font-weight:700;color:var(--good);margin:0 0 12px;text-align:center}
+.big{width:90%;max-width:420px;height:26vh;margin:6px 0;background:var(--card);border-radius:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0004}
+.big svg{width:26%;height:80%;margin:0 2%}
 </style>
 </head>
 <body>
+<div id="show" hidden><p id="showtext" role="status"></p><div id="showcards" style="display:contents"></div></div>
 <main>
 <header>
   <h1>Trio Hunt</h1>
@@ -113,7 +118,7 @@ const describe=c=>{const f=feat(c);return `${NAMES[0][f[0]]} ${NAMES[3][f[3]]} $
 document.body.insertAdjacentHTML('afterbegin','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'+[0,1,2].map(i=>`<pattern id="p${i}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.6" fill="var(--c${i})"/></pattern>`).join('')+'</defs></svg>');
 
 function newGame(mode,players=S?.players??2){
-  clearInterval(turnTimer);clearTimeout(pending);busy=false;
+  clearInterval(turnTimer);clearTimeout(pending);busy=false;$('show').hidden=true;
   const deck=[...Array(mode==='easy'?27:81).keys()];
   for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
   S={mode,deck,table:deck.splice(0,12),found:[],secs:0,hints:false,over:false,players,pts:[0,0],turn:null,count:0};
@@ -193,6 +198,7 @@ function pick(c){
     if(S.turn===null)say('Trio! Nice find.','good');
     else{S.pts[S.turn]++;say(`Trio! ${P.names[S.turn]} gets 1 point.`,'good');endTurn()}
     settle();render();
+    celebrate(got,$('msg').textContent);
   }else{
     const f=sel.map(feat);
     const why=LABEL.map((l,i)=>{
@@ -208,6 +214,14 @@ function pick(c){
   }
 }
 
+// Show the found trio full screen; input and the solo clock wait until it closes.
+function celebrate(cards,text){
+  busy=true;
+  $('showtext').textContent=text;
+  $('showcards').innerHTML=cards.map(c=>`<div class="big" role="img" aria-label="${describe(c)}">${art(c)}</div>`).join('');
+  $('show').hidden=false;
+  pending=setTimeout(()=>{$('show').hidden=true;busy=false},3000);
+}
 function endTurn(){clearInterval(turnTimer);S.turn=null}
 function penalty(){
   const i=S.turn, had=S.pts[i];
@@ -241,7 +255,7 @@ addEventListener('keydown',e=>{
 $('two').onclick=()=>{if(S.players!==2)newGame(S.mode,2)};
 $('one').onclick=()=>{if(S.players!==1)newGame(S.mode,1)};
 $('hint').onclick=()=>{
-  if(S.over)return;
+  if(busy||S.over)return;
   const t=findTrio(S.table);
   S.hints=true;
   hinted=t.slice(0,hinted.length>=1?2:1);
@@ -252,7 +266,7 @@ $('hint').onclick=()=>{
 $('new').onclick=()=>newGame(S.mode);
 $('easy').onclick=()=>newGame('easy');
 $('full').onclick=()=>newGame('full');
-setInterval(()=>{if(S&&!S.over&&!document.hidden){S.secs++;$('time').textContent=clock(S.secs)}},1000);
+setInterval(()=>{if(S&&!S.over&&!busy&&!document.hidden){S.secs++;$('time').textContent=clock(S.secs)}},1000);
 
 function start(data){
   if(data&&data.S){

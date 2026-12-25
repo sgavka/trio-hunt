@@ -12,17 +12,19 @@ body{margin:0;background:#eef0f6;color:#1c2033;font:16px/1.45 system-ui,sans-ser
 main{max-width:760px;margin:0 auto;padding:16px 12px 32px}
 header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
 h1{margin:0;font-size:1.7rem;letter-spacing:-.02em}
-.stats{display:flex;gap:14px;color:#5d6379;font-variant-numeric:tabular-nums}
+.stats{display:flex;color:#5d6379;font-variant-numeric:tabular-nums}
 .stats b{color:#1c2033}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.stats span{margin-left:14px}
+.bar{display:flex;flex-wrap:wrap;margin:12px 0 6px}
+.bar .ctl{margin:0 8px 6px 0}
 button.ctl{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid #cfd3e0;background:transparent;color:#1c2033;cursor:pointer}
 button.ctl[aria-pressed=true]{background:#3847c9;border-color:#3847c9;color:#eef0f6}
 #msg{min-height:3em;margin:0 0 8px;font-weight:600}
 #msg.good{color:#1f8a4c}#msg.bad{color:#c0392b}
 #board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media (min-width:600px){#board{grid-template-columns:repeat(4,1fr);gap:12px}}
-.card{aspect-ratio:3/2;background:#fff;border:3px solid transparent;border-radius:12px;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4%;box-shadow:0 1px 3px #0003}
-.card svg{width:28%;height:auto}
+.card{aspect-ratio:3/2;background:#fff;border:3px solid transparent;border-radius:12px;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px #0003}
+.card svg{width:28%;height:auto;margin:0 2%}
 .card[aria-pressed=true]{border-color:#3847c9;box-shadow:0 0 0 3px #3847c9;transform:translateY(-2px)}
 .card.hint{outline:4px dashed #e8930c;outline-offset:2px}
 button:focus-visible{outline:3px solid #3847c9;outline-offset:3px}
@@ -46,6 +48,32 @@ summary{cursor:pointer;color:#1c2033;font-weight:600}
 #showtext{font-size:1.5rem;font-weight:700;color:#1f8a4c;margin:0 0 12px;text-align:center}
 .big{width:90%;max-width:420px;height:26vh;margin:6px 0;background:#fff;border-radius:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0004}
 .big svg{width:26%;height:80%;margin:0 2%}
+/* Wide screens: the game fills the whole screen, players at the sides. */
+@supports (display:grid){
+@media (orientation:landscape) and (min-width:700px){
+  main{max-width:none;padding:0}
+  #game{display:flex;flex-direction:column;height:100vh;padding:1vh 1vw}
+  #top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  #top .bar{margin:0}
+  #top .bar .ctl{margin-bottom:0}
+  #msg{min-height:1.5em;margin:1vh 0;text-align:center;font-size:3vh}
+  #done{margin:0 0 1vh;padding:1vh;text-align:center}
+  #play{display:flex;flex:1;min-height:0}
+  #play #board{flex:1;min-width:0;display:grid;grid-template-columns:none;grid-auto-columns:1fr;grid-template-rows:repeat(3,1fr);grid-auto-flow:column;grid-gap:1.5vh}
+  #play .card{width:auto;height:auto;margin:0;aspect-ratio:auto;min-width:0;min-height:0}
+  #play .card svg{width:28%;height:70%}
+  #play #players{display:contents}
+  #play .player{display:flex;flex-direction:column;width:16vw;margin:0}
+  #play .player:first-child{order:-1;margin-right:1vw}
+  #play .player:last-child{margin-left:1vw}
+  .pts{font-size:12vh}
+  .player .buzz{flex:1;font-size:4vh}
+  details{margin:12px 1vw}
+  .big{width:30%;max-width:none;height:65vh;margin:0 1%}
+  #show{flex-direction:row;flex-wrap:wrap;align-content:center}
+  #showtext{width:100%;font-size:6vh}
+}
+}
 .bar,.stats,header,#found{display:flex;flex-wrap:wrap}
 .bar .ctl{margin:0 6px 6px 0}.stats span{margin-right:12px}.trio{margin:0 8px 8px 0}
 #board{display:flex;flex-wrap:wrap}
@@ -57,6 +85,8 @@ summary{cursor:pointer;color:#1c2033;font-weight:600}
 <body>
 <div id="show" hidden><p id="showtext" role="status"></p><div id="showcards" style="display:contents"></div></div>
 <main>
+<div id="game">
+<div id="top">
 <header>
   <h1>Trio Hunt</h1>
   <div class="stats"><span>Found <b id="score">0</b></span><span>Deck <b id="left">0</b></span><span class="solo">Time <b id="time">0:00</b></span><span class="solo">Best <b id="best">–</b></span></div>
@@ -69,8 +99,10 @@ summary{cursor:pointer;color:#1c2033;font-weight:600}
   <button class="ctl" id="hint" hidden>Hint</button>
   <button class="ctl" id="new">New game</button>
 </div>
+</div>
 <p id="msg" role="status" aria-live="polite"></p>
 <div id="done" hidden></div>
+<div id="play">
 <div id="board"></div>
 <div id="players">
   <div class="player">
@@ -85,6 +117,8 @@ summary{cursor:pointer;color:#1c2033;font-weight:600}
     <div class="wins">Games won: <span id="wins1">0</span></div>
     <button class="buzz" id="buzz1"></button>
   </div>
+</div>
+</div>
 </div>
 <details open>
   <summary>How to play</summary>
